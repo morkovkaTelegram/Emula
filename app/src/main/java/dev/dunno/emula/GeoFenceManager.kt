@@ -13,7 +13,6 @@ import com.google.android.gms.location.LocationServices
 
 /**
  * Registers and removes circular geofences for enabled GeoZones.
- * Uses Play Services GeofencingClient for battery-efficient monitoring.
  */
 internal object GeoFenceManager {
     private const val REQ_CODE = 4401
@@ -50,7 +49,9 @@ internal object GeoFenceManager {
                         .setRequestId(z.id)
                         .setCircularRegion(z.lat, z.lng, z.radiusM)
                         .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                        .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
+                        .setTransitionTypes(
+                            Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT,
+                        )
                         .setLoiteringDelay(0)
                         .build()
                 }
