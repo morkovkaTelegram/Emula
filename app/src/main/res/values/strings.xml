@@ -62,6 +62,7 @@
     <string name="menu_privacy_policy">Privacy policy</string>
     <string name="menu_import_csv">Import CSV</string>
     <string name="menu_export_csv">Export CSV</string>
+    <string name="menu_geo_zones">Geozones</string>
     <string name="csv_export_title">Export cards</string>
     <string name="csv_save_file">Save CSV file</string>
     <string name="csv_share_file">Share CSV file</string>
@@ -205,4 +206,31 @@
     <string name="background_approve_in_app">Open Emula to approve the NFC mode.</string>
     <string name="background_busy">Finish the current card operation, then try again.</string>
     <string name="background_unlock">Unlock the phone to activate a card.</string>
+
+    <!-- Geozones -->
+    <string name="geo_title">Geozones</string>
+    <string name="geo_enable">Enable geozones</string>
+    <string name="geo_hint">When you enter a zone, Emula activates the matching card for the chosen number of minutes, then restores normal NFC.</string>
+    <string name="geo_zones_header">Your zones</string>
+    <string name="geo_add_zone">Add zone</string>
+    <string name="geo_edit_zone">Edit zone</string>
+    <string name="geo_empty">No zones yet. Add one linked to a saved card name (e.g. Home or College).</string>
+    <string name="geo_zone_name">Zone name</string>
+    <string name="geo_card_name">Card name (must match a saved card)</string>
+    <string name="geo_duration">Duration (minutes)</string>
+    <string name="geo_radius">Radius (metres)</string>
+    <string name="geo_zone_detail">Card “%1$s” · %2$d min · %3$d m</string>
+    <string name="geo_status">Status: %1$s · Active zones: %2$d</string>
+    <string name="geo_on">On</string>
+    <string name="geo_off">Off</string>
+    <string name="geo_feature_on">Geozones enabled</string>
+    <string name="geo_feature_off">Geozones disabled</string>
+    <string name="geo_permission_denied">Location permission is required for geozones.</string>
+    <string name="geo_background_hint">Allow “Allow all the time” location access so zones work in the background.</string>
+    <string name="geo_delete_title">Delete zone?</string>
+    <string name="geo_delete_message">“%1$s” will be removed.</string>
+    <string name="geo_saved">Zone saved</string>
+    <string name="geo_name_required">Enter zone name and card name.</string>
+    <string name="geo_invalid_numbers">Enter valid numbers for duration and radius.</string>
+    <string name="geo_range_error">Duration 1–180 min, radius 30–5000 m.</string>
 </resources>
