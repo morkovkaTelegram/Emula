@@ -1,0 +1,27 @@
+--- a/app/src/main/java/dev/dunno/emula/MainActivity.java
++++ b/app/src/main/java/dev/dunno/emula/MainActivity.java
+@@ -103,6 +103,7 @@
+     private static final int MENU_TILE_CARD = 11;
+     private static final int MENU_SEND_WATCH = 12;
+     private static final int MENU_WATCH_REPORT = 13;
++    private static final int MENU_GEO_ZONES = 14;
+     private static final long NFC_PROGRESS_STATUS_DELAY_MILLIS = 300;
+     private static final long PERMISSION_CHECK_INTERVAL_MILLIS = 1_000;
+     private static final long SNACKBAR_DURATION_MILLIS = 2_600;
+@@ -1092,6 +1093,7 @@
+         popup.getMenu().add(Menu.NONE, MENU_WATCH_REPORT, Menu.NONE, R.string.watch_report_title);
+         popup.getMenu().add(Menu.NONE, MENU_TILE_CARD, Menu.NONE, R.string.quick_tile_card)
+                 .setEnabled(!CardStore.getCards(this).isEmpty());
++        popup.getMenu().add(Menu.NONE, MENU_GEO_ZONES, Menu.NONE, R.string.menu_geo_zones);
+         popup.getMenu().add(
+                 Menu.NONE, MENU_PRIVACY_POLICY, Menu.NONE, R.string.menu_privacy_policy);
+         popup.setOnMenuItemClickListener(item -> {
+@@ -1120,6 +1122,8 @@
+                 QuickAccess.addTile(this);
+             } else if (item.getItemId() == MENU_TILE_CARD) {
+                 quickActions.handle(QuickAccess.tileIntent(this, true));
++            } else if (item.getItemId() == MENU_GEO_ZONES) {
++                startActivity(new Intent(this, GeoZonesActivity.class));
+             }
+             return true;
+         });
