@@ -4,17 +4,19 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -25,7 +27,7 @@ import android.widget.Toast;
 import java.util.List;
 
 /**
- * Manage circular geofences that automatically activate Emula cards for a fixed duration.
+ * Manage circular geofences that automatically activate Emula cards.
  */
 public final class GeoZonesActivity extends Activity {
 
@@ -91,6 +93,19 @@ public final class GeoZonesActivity extends Activity {
         addBtn.setText(R.string.geo_add_zone);
         addBtn.setOnClickListener(v -> openEditor(null));
         root.addView(addBtn);
+
+        LinearLayout io = new LinearLayout(this);
+        io.setOrientation(LinearLayout.HORIZONTAL);
+        io.setPadding(0, dp(8), 0, 0);
+        Button exportBtn = new Button(this);
+        exportBtn.setText(R.string.geo_export_json);
+        exportBtn.setOnClickListener(v -> exportZones());
+        Button importBtn = new Button(this);
+        importBtn.setText(R.string.geo_import_json);
+        importBtn.setOnClickListener(v -> importZones());
+        io.addView(exportBtn);
+        io.addView(importBtn);
+        root.addView(io);
 
         refreshList();
     }
@@ -183,8 +198,11 @@ public final class GeoZonesActivity extends Activity {
             title.setTextColor(0xFFE8EAED);
             row.addView(title);
 
+            String mode = z.getHoldWhileInside()
+                    ? getString(R.string.geo_mode_hold)
+                    : getString(R.string.geo_mode_timer, z.getDurationMin());
             TextView detail = new TextView(this);
-            detail.setText(getString(R.string.geo_zone_detail, z.getCardName(), z.getDurationMin(), (int) z.getRadiusM()));
+            detail.setText(getString(R.string.geo_zone_detail_v2, z.getCardName(), mode, (int) z.getRadiusM()));
             detail.setTextSize(13);
             detail.setTextColor(0xFF9AA0A6);
             row.addView(detail);
@@ -222,6 +240,53 @@ public final class GeoZonesActivity extends Activity {
                 .show();
     }
 
+    private void exportZones() {
+        String json = GeoZoneStore.exportJson(this);
+        ClipboardManager cm = getSystemService(ClipboardManager.class);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("emula-geozones", json));
+            Toast.makeText(this, R.string.geo_export_copied, Toast.LENGTH_LONG).show();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.geo_export_json)
+                .setMessage(json)
+                .setPositiveButton(R.string.action_close, null)
+                .show();
+    }
+
+    private void importZones() {
+        EditText input = new EditText(this);
+        input.setHint(R.string.geo_import_hint);
+        input.setMinLines(6);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.geo_import_json)
+                .setView(input)
+                .setPositiveButton(R.string.geo_import_merge, (d, w) -> doImport(input.getText().toString(), false))
+                .setNeutralButton(R.string.geo_import_replace, (d, w) -> doImport(input.getText().toString(), true))
+                .setNegativeButton(R.string.action_cancel, null)
+                .show();
+    }
+
+    private void doImport(String raw, boolean replace) {
+        try {
+            int n = GeoZoneStore.importJson(this, raw.trim(), replace);
+            if (n == 0) {
+                Toast.makeText(this, R.string.geo_import_empty, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            GeoFenceManager.refresh(this);
+            refreshList();
+            updateStatus();
+            Toast.makeText(this, getString(R.string.geo_import_done, n), Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            AppLog.warning("Geo import failed", e);
+            Toast.makeText(this, R.string.geo_import_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void openEditor(GeoZone existing) {
         LinearLayout form = new LinearLayout(this);
@@ -235,12 +300,25 @@ public final class GeoZonesActivity extends Activity {
         EditText radiusInput = field(getString(R.string.geo_radius), existing != null ? String.valueOf((int) existing.getRadiusM()) : "150");
         radiusInput.setInputType(InputType.TYPE_CLASS_NUMBER);
 
+        CheckBox holdBox = new CheckBox(this);
+        holdBox.setText(R.string.geo_hold_while_inside);
+        holdBox.setChecked(existing != null && existing.getHoldWhileInside());
+
+        CheckBox notifyBox = new CheckBox(this);
+        notifyBox.setText(R.string.geo_notify_remaining);
+        notifyBox.setChecked(existing == null || existing.getNotifyRemaining());
+
+        holdBox.setOnCheckedChangeListener((b, checked) -> durationInput.setEnabled(!checked));
+        durationInput.setEnabled(!holdBox.isChecked());
+
         form.addView(label(R.string.geo_zone_name));
         form.addView(nameInput);
         form.addView(label(R.string.geo_card_name));
         form.addView(cardInput);
+        form.addView(holdBox);
         form.addView(label(R.string.geo_duration));
         form.addView(durationInput);
+        form.addView(notifyBox);
         form.addView(label(R.string.geo_radius));
         form.addView(radiusInput);
 
@@ -317,7 +395,9 @@ public final class GeoZonesActivity extends Activity {
                             pendingLng,
                             finalRadius,
                             duration,
-                            existing == null || existing.getEnabled()
+                            existing == null || existing.getEnabled(),
+                            holdBox.isChecked(),
+                            notifyBox.isChecked()
                     );
                     GeoZoneStore.upsert(this, zone);
                     GeoFenceManager.refresh(this);
