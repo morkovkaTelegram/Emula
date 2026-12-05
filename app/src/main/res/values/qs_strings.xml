@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_tile_off">Standard NFC</string>
+    <string name="quick_tile_off_hint">No card active</string>
+    <string name="quick_tile_cycle_hint">Tap to cycle cards · Long-press to choose</string>
+</resources>
