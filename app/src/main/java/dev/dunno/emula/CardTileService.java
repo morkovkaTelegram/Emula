@@ -68,26 +68,26 @@ public final class CardTileService extends TileService {
         SavedCard shown = active != null ? active
                 : QuickCardPolicy.tileCard(cards, null, QuickAccess.lastCard(this));
 
-        NfcAdapter adapter = NfcAdapter.getDefaultAdapter(this);
-        boolean enabled = adapter != null && adapter.isEnabled();
-        boolean isActive = enabled && active != null;
+        NfcTileStatus status = NfcTileStatus.resolve(this, active != null ? active : shown,
+                PhoneNfcRuntime.get(this).isBusy());
+        boolean isActive = status.active;
 
         tile.setIcon(Icon.createWithResource(this, R.drawable.ic_card_24));
-        if (PhoneNfcRuntime.get(this).isBusy()) {
+        if (status.message == R.string.background_working) {
             tile.setLabel(getText(R.string.app_name));
-            tile.setSubtitle(getText(R.string.background_working));
-        } else if (!enabled) {
+            tile.setSubtitle(getText(status.message));
+        } else if (status.message == R.string.quick_nfc_off) {
             tile.setLabel(getText(R.string.app_name));
-            tile.setSubtitle(getText(R.string.quick_nfc_off));
+            tile.setSubtitle(getText(status.message));
         } else if (isActive) {
             tile.setLabel(active.name);
-            tile.setSubtitle(getText(R.string.quick_active));
+            tile.setSubtitle(getText(status.message));
         } else if (shown != null) {
             tile.setLabel(shown.name);
-            tile.setSubtitle(getText(R.string.quick_inactive));
+            tile.setSubtitle(getText(status.message));
         } else {
             tile.setLabel(getText(R.string.app_name));
-            tile.setSubtitle(getText(R.string.quick_choose_card));
+            tile.setSubtitle(getText(status.message));
         }
         tile.setState(isActive ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         tile.setContentDescription(getString(R.string.quick_tile_description,

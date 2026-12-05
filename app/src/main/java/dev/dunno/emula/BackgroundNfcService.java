@@ -109,7 +109,7 @@ public final class BackgroundNfcService extends Service {
             return;
         }
         SavedCard card = QuickCardPolicy.find(CardStore.getCards(this), CardSession.getActiveCardId());
-        String message = runtime.isBusy() ? getString(R.string.background_working)
+        String message = runtime.isBusy() ? getString(R.string.background_recovery_running)
                 : card != null ? getString(R.string.card_active, card.name)
                 : getString(R.string.background_recovery);
         notifyIfAllowed(ONGOING, notification(message, true));
@@ -134,7 +134,9 @@ public final class BackgroundNfcService extends Service {
         if (stopAction) {
             PendingIntent stop = PendingIntent.getForegroundService(this, 202, command(this, null, true),
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            builder.addAction(new Notification.Action.Builder(null, getString(R.string.background_stop), stop).build());
+            builder.addAction(new Notification.Action.Builder(null,
+                    getString(runtime != null && runtime.isBusy()
+                            ? R.string.background_open_status : R.string.background_retry_restore), stop).build());
         }
         return builder.build();
     }

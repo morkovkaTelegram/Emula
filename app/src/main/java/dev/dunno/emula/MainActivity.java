@@ -1308,7 +1308,14 @@ public final class MainActivity extends Activity {
     private String diagnosticSummary(OemNfcController.Capabilities oemCapabilities,
             boolean rawApi,
             boolean permission, String result, String assessment) {
-        StringBuilder summary = new StringBuilder("Emula ")
+        StringBuilder summary = new StringBuilder("NFC CHECKLIST\n")
+                .append("1. Device and NFC: ").append(isNfcEnabled(this) ? "NFC enabled" : "NFC disabled")
+                .append("\n2. App permission: ").append(permission ? "granted" : "missing")
+                .append("\n3. Activation path: ").append(isRawModeForced() ? "Raw mode forced" : "OEM first; Raw fallback when available")
+                .append("\n4. Operation and controller readback: see assessment below")
+                .append("\n5. Restoration: ").append(assessment != null && assessment.contains("RECOVERY_PENDING")
+                        ? "pending; retry restoration before activating another card" : "see saved operation result")
+                .append("\n\nEmula ")
                 .append(BuildConfig.VERSION_NAME).append(" (")
                 .append(BuildConfig.VERSION_CODE).append(")\nForce raw mode: ")
                 .append(isRawModeForced()).append("\n\nDEVICE\n")

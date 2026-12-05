@@ -202,6 +202,9 @@
     <string name="background_channel">NFC card control</string>
     <string name="background_working">Updating NFC…</string>
     <string name="background_recovery">NFC needs restoration. Tap Deactivate to retry.</string>
+    <string name="background_recovery_running">Restoring the saved NFC configuration… Keep NFC on until Emula confirms the result.</string>
+    <string name="background_retry_restore">Retry restore</string>
+    <string name="background_open_status">View status</string>
     <string name="background_stop">Deactivate</string>
     <string name="background_approve_in_app">Open Emula to approve the NFC mode.</string>
     <string name="background_busy">Finish the current card operation, then try again.</string>

@@ -116,14 +116,14 @@ public final class CardTilePreferencesActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(title);
         t.setTextSize(18);
-        t.setTextColor(selected ? readableOnAccent() : Color.WHITE);
+        t.setTextColor(selected ? readableOnAccent(themeColor(android.R.attr.colorAccent, 0xFF6750A4)) : Color.WHITE);
         if (selected) t.setTypeface(Typeface.DEFAULT_BOLD);
         row.addView(t);
 
         TextView s = new TextView(this);
         s.setText(subtitle);
         s.setTextSize(14);
-        s.setTextColor(selected ? readableOnAccent() : 0xFFB8B8C0);
+        s.setTextColor(selected ? readableOnAccent(themeColor(android.R.attr.colorAccent, 0xFF6750A4)) : 0xFFB8B8C0);
         s.setPadding(0, dp(2), 0, 0);
         row.addView(s);
 
@@ -141,8 +141,15 @@ public final class CardTilePreferencesActivity extends Activity {
                 && value.type <= 31 ? value.data : fallback;
     }
 
-    private int readableOnAccent() {
-        return Color.BLACK;
+    private int readableOnAccent(int color) {
+        double luminance = (0.2126 * linear(Color.red(color))
+                + 0.7152 * linear(Color.green(color)) + 0.0722 * linear(Color.blue(color)));
+        return luminance > 0.42 ? Color.BLACK : Color.WHITE;
+    }
+
+    private double linear(int channel) {
+        double value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
     }
 
     private int dp(int v) {

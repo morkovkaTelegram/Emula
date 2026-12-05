@@ -33,16 +33,12 @@ public final class CardWidgetProvider extends AppWidgetProvider {
 
     static RemoteViews views(Context context, int id, List<SavedCard> cards) {
         SavedCard card = QuickCardPolicy.find(cards, cardId(context, id));
-        NfcAdapter adapter = NfcAdapter.getDefaultAdapter(context);
-        boolean enabled = adapter != null && adapter.isEnabled();
-        boolean active = enabled && card != null && CardSession.isActive(card.id);
+        NfcTileStatus status = NfcTileStatus.resolve(context, card, false);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.card_widget);
         views.setTextViewText(R.id.widget_name, card == null
                 ? context.getText(R.string.quick_choose_card) : card.name);
-        views.setTextViewText(R.id.widget_state, context.getText(card == null
-                ? R.string.quick_widget_choose : !enabled ? R.string.quick_nfc_off
-                : active ? R.string.quick_widget_active : R.string.quick_widget_inactive));
-        views.setInt(R.id.widget_root, "setBackgroundResource", active
+        views.setTextViewText(R.id.widget_state, context.getText(status.widgetMessage));
+        views.setInt(R.id.widget_root, "setBackgroundResource", status.active
                 ? R.drawable.card_widget_active : R.drawable.card_widget_background);
         Intent click = card != null ? QuickAccess.launcherIntent(context, card.id)
                 : new Intent(context, CardWidgetConfigureActivity.class)
