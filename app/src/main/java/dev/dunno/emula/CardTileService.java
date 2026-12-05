@@ -8,6 +8,13 @@ import android.service.quicksettings.TileService;
 import java.lang.ref.WeakReference;
 import java.util.List;
 
+/**
+ * Quick Settings tile behaviour mirrors Private DNS QS:
+ * <ul>
+ *   <li>Tap — cycle Off → card₁ → card₂ → … → Off</li>
+ *   <li>Long-press — opens {@link CardTilePreferencesActivity} to pick a card</li>
+ * </ul>
+ */
 public final class CardTileService extends TileService {
     private static volatile WeakReference<CardTileService> listening = new WeakReference<>(null);
 
@@ -56,48 +63,87 @@ public final class CardTileService extends TileService {
         Tile tile = getQsTile();
         if (tile == null) return;
         List<SavedCard> cards = CardStore.getCards(this);
-        SavedCard card = QuickCardPolicy.tileCard(cards,
-                CardSession.getActiveCardId(), QuickAccess.lastCard(this));
+        String activeId = CardSession.getActiveCardId();
+        SavedCard active = QuickCardPolicy.find(cards, activeId);
+        SavedCard shown = active != null ? active
+                : QuickCardPolicy.tileCard(cards, null, QuickAccess.lastCard(this));
+
         NfcAdapter adapter = NfcAdapter.getDefaultAdapter(this);
         boolean enabled = adapter != null && adapter.isEnabled();
-        boolean active = enabled && card != null && CardSession.isActive(card.id);
+        boolean isActive = enabled && active != null;
+
         tile.setIcon(Icon.createWithResource(this, R.drawable.ic_card_24));
-        tile.setLabel(getText(R.string.app_name));
-        tile.setSubtitle(PhoneNfcRuntime.get(this).isBusy() ? getText(R.string.background_working)
-                : card == null ? getText(R.string.quick_choose_card)
-                : (enabled ? card.name : getText(R.string.quick_nfc_off)));
-        tile.setState(active ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+        if (PhoneNfcRuntime.get(this).isBusy()) {
+            tile.setLabel(getText(R.string.app_name));
+            tile.setSubtitle(getText(R.string.background_working));
+        } else if (!enabled) {
+            tile.setLabel(getText(R.string.app_name));
+            tile.setSubtitle(getText(R.string.quick_nfc_off));
+        } else if (isActive) {
+            tile.setLabel(active.name);
+            tile.setSubtitle(getText(R.string.quick_active));
+        } else if (shown != null) {
+            tile.setLabel(shown.name);
+            tile.setSubtitle(getText(R.string.quick_inactive));
+        } else {
+            tile.setLabel(getText(R.string.app_name));
+            tile.setSubtitle(getText(R.string.quick_choose_card));
+        }
+        tile.setState(isActive ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         tile.setContentDescription(getString(R.string.quick_tile_description,
-                card == null ? getString(R.string.quick_choose_card) : card.name,
-                getString(active ? R.string.quick_active : R.string.quick_inactive)));
+                shown == null ? getString(R.string.quick_choose_card) : shown.name,
+                getString(isActive ? R.string.quick_active : R.string.quick_inactive)));
         tile.updateTile();
         AppLog.info("QS event=render state=" + tile.getState()
-                + " busy=" + PhoneNfcRuntime.get(this).isBusy());
+                + " busy=" + PhoneNfcRuntime.get(this).isBusy()
+                + " active=" + (active != null ? active.name : "none"));
     }
 
     @Override public void onClick() {
         super.onClick();
         boolean locked = isLocked();
         AppLog.info("QS event=click locked=" + locked);
-        Runnable launch = () -> {
-            long started = android.os.SystemClock.elapsedRealtime();
-            PhoneNfcRuntime runtime = PhoneNfcRuntime.get(this);
-            PhoneNfcSession.Reason reason = runtime.quickProblem(null);
-            AppLog.info("QS event=preflight reason=" + (reason == null ? "READY" : reason.name())
-                    + " duration_ms=" + (android.os.SystemClock.elapsedRealtime() - started));
-            if (reason == PhoneNfcSession.Reason.BUSY) {
-                android.widget.Toast.makeText(this, R.string.background_busy, android.widget.Toast.LENGTH_SHORT).show();
-            } else if (reason != null) {
-                startActivityAndCollapse(QuickAccess.pending(this, QuickAccess.tileIntent(this, false), 0));
-            } else {
-                try {
-                    startForegroundService(BackgroundNfcService.command(this, null, false));
-                } catch (RuntimeException failure) {
-                    startActivityAndCollapse(QuickAccess.pending(this, QuickAccess.tileIntent(this, false), 0));
-                }
-            }
-        };
+        Runnable launch = this::cycleOrOpen;
         if (locked) unlockAndRun(launch);
         else launch.run();
+    }
+
+    private void cycleOrOpen() {
+        long started = android.os.SystemClock.elapsedRealtime();
+        PhoneNfcRuntime runtime = PhoneNfcRuntime.get(this);
+        PhoneNfcSession.Reason reason = runtime.quickProblem(null);
+        AppLog.info("QS event=preflight reason=" + (reason == null ? "READY" : reason.name())
+                + " duration_ms=" + (android.os.SystemClock.elapsedRealtime() - started));
+
+        if (reason == PhoneNfcSession.Reason.BUSY) {
+            android.widget.Toast.makeText(this, R.string.background_busy, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (reason != null) {
+            startActivityAndCollapse(QuickAccess.pending(this, QuickAccess.tileIntent(this, false), 0));
+            return;
+        }
+
+        List<SavedCard> cards = CardStore.getCards(this);
+        if (cards.isEmpty()) {
+            startActivityAndCollapse(QuickAccess.pending(this, QuickAccess.tileIntent(this, true), 0));
+            return;
+        }
+
+        SavedCard next = QuickCardPolicy.cycleNext(cards, CardSession.getActiveCardId());
+        try {
+            if (next == null) {
+                startForegroundService(BackgroundNfcService.command(this, null, true));
+                AppLog.info("QS event=cycle → off");
+            } else {
+                QuickAccess.remember(this, next);
+                startForegroundService(BackgroundNfcService.command(this, next.id, false));
+                AppLog.info("QS event=cycle → " + next.name);
+            }
+            getMainExecutor().execute(this::renderTile);
+        } catch (RuntimeException failure) {
+            AppLog.warning("QS cycle failed", failure);
+            startActivityAndCollapse(QuickAccess.pending(this, QuickAccess.tileIntent(this, false), 0));
+        }
     }
 }
