@@ -8,8 +8,8 @@ import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.MotionEvent;
-import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -20,7 +20,6 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -43,7 +42,6 @@ public final class GeoZoneEditorActivity extends Activity {
     private double lat = 55.75;
     private double lng = 37.62;
     private float radiusM = 150f;
-    private boolean mapReady;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,7 +75,6 @@ public final class GeoZoneEditorActivity extends Activity {
         root.addView(mapView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Bottom sheet-like form (does not cover the whole map)
         LinearLayout sheet = new LinearLayout(this);
         sheet.setOrientation(LinearLayout.VERTICAL);
         sheet.setBackgroundColor(Color.argb(235, 24, 27, 33));
@@ -151,18 +148,14 @@ public final class GeoZoneEditorActivity extends Activity {
         actions.addView(save, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         sheet.addView(actions);
 
-        // Load map after layout so WebView has a real size
-        mapView.post(() -> {
-            mapView.loadUrl("file:///android_asset/geo_map.html");
-        });
+        mapView.post(() -> mapView.loadUrl("file:///android_asset/geo_map.html"));
     }
 
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface", "ClickableViewAccessibility"})
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private WebView createMapView() {
         WebView web = new WebView(this) {
             @Override
             public boolean onTouchEvent(MotionEvent event) {
-                // Keep parent from stealing gestures while interacting with the map
                 requestDisallowInterceptTouchEvent(true);
                 return super.onTouchEvent(event);
             }
@@ -170,9 +163,7 @@ public final class GeoZoneEditorActivity extends Activity {
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
-        ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setGeolocationEnabled(true);
-        // Better zoom / scale behavior inside Android WebView
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
         ws.setSupportZoom(false);
@@ -180,7 +171,13 @@ public final class GeoZoneEditorActivity extends Activity {
         ws.setUseWideViewPort(true);
 
         web.setBackgroundColor(Color.rgb(26, 29, 35));
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(
+                    String origin, GeolocationPermissions.Callback callback) {
+                callback.invoke(origin, true, false);
+            }
+        });
         web.addJavascriptInterface(new Object() {
             @JavascriptInterface
             public void onMapUpdate(double newLat, double newLng, double radius) {
@@ -192,15 +189,14 @@ public final class GeoZoneEditorActivity extends Activity {
 
             @JavascriptInterface
             public void onMapMessage(String message) {
-                runOnUiThread(() -> Toast.makeText(GeoZoneEditorActivity.this, message, Toast.LENGTH_SHORT).show());
+                runOnUiThread(() ->
+                        Toast.makeText(GeoZoneEditorActivity.this, message, Toast.LENGTH_SHORT).show());
             }
         }, "Android");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
-                mapReady = true;
-                // Slight delay helps Leaflet measure container size on first paint
                 view.postDelayed(() -> initMapJs(), 120);
             }
         });
@@ -209,10 +205,7 @@ public final class GeoZoneEditorActivity extends Activity {
 
     private void initMapJs() {
         if (mapView == null) return;
-        String js = "initMap(" + lat + "," + lng + "," + radiusM + ");";
-        mapView.evaluateJavascript(js, null);
-        mapView.evaluateJavascript(
-                "setTimeout(function(){ if (window.map) map.invalidateSize(true); }, 50);", null);
+        mapView.evaluateJavascript("initMap(" + lat + "," + lng + "," + radiusM + ");", null);
     }
 
     private void updateCoordsLabel() {
