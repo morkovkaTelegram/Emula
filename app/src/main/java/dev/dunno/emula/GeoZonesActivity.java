@@ -2,6 +2,7 @@ package dev.dunno.emula;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -21,49 +22,21 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.ComponentActivity;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.core.content.ContextCompat;
-
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Manage circular geofences that automatically activate Emula cards for a fixed duration.
  */
-public final class GeoZonesActivity extends ComponentActivity {
+public final class GeoZonesActivity extends Activity {
+
+    private static final int REQ_FINE = 9101;
+    private static final int REQ_BACKGROUND = 9102;
 
     private LinearLayout listContainer;
     private Switch featureSwitch;
     private TextView statusText;
     private double pendingLat = 55.75, pendingLng = 37.62;
     private float pendingRadius = 150f;
-
-    private final ActivityResultLauncher<String[]> permissionLauncher =
-            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
-                boolean fine = Boolean.TRUE.equals(result.get(Manifest.permission.ACCESS_FINE_LOCATION));
-                if (fine) {
-                    // Background location is requested separately on Android 10+
-                    requestBackgroundIfNeeded();
-                } else {
-                    Toast.makeText(this, R.string.geo_permission_denied, Toast.LENGTH_LONG).show();
-                    featureSwitch.setChecked(false);
-                }
-            });
-
-    private final ActivityResultLauncher<String> backgroundLauncher =
-            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-                if (granted) {
-                    GeoZoneStore.setFeatureEnabled(this, true);
-                    GeoFenceManager.refresh(this);
-                    updateStatus();
-                    Toast.makeText(this, R.string.geo_feature_on, Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, R.string.geo_background_hint, Toast.LENGTH_LONG).show();
-                    featureSwitch.setChecked(false);
-                }
-            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,7 +50,6 @@ public final class GeoZonesActivity extends ComponentActivity {
         scroll.addView(root);
         setContentView(scroll);
 
-        // Feature toggle
         LinearLayout toggleRow = new LinearLayout(this);
         toggleRow.setOrientation(LinearLayout.HORIZONTAL);
         toggleRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -98,7 +70,6 @@ public final class GeoZonesActivity extends ComponentActivity {
         root.addView(statusText);
         updateStatus();
 
-        // Hint
         TextView hint = new TextView(this);
         hint.setText(R.string.geo_hint);
         hint.setTextSize(13);
@@ -106,7 +77,6 @@ public final class GeoZonesActivity extends ComponentActivity {
         hint.setPadding(0, 0, 0, dp(12));
         root.addView(hint);
 
-        // Zone list header
         TextView listHeader = new TextView(this);
         listHeader.setText(R.string.geo_zones_header);
         listHeader.setTextSize(15);
@@ -127,11 +97,11 @@ public final class GeoZonesActivity extends ComponentActivity {
 
     private void onFeatureToggled(boolean checked) {
         if (checked) {
-            if (!GeoFenceManager.hasLocationPermission(this)) {
-                permissionLauncher.launch(new String[]{
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{
                         Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION
-                });
+                }, REQ_FINE);
                 return;
             }
             requestBackgroundIfNeeded();
@@ -145,14 +115,38 @@ public final class GeoZonesActivity extends ComponentActivity {
 
     private void requestBackgroundIfNeeded() {
         if (android.os.Build.VERSION.SDK_INT >= 29 &&
-                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
                         != PackageManager.PERMISSION_GRANTED) {
-            backgroundLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION);
+            requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, REQ_BACKGROUND);
         } else {
-            GeoZoneStore.setFeatureEnabled(this, true);
-            GeoFenceManager.refresh(this);
-            updateStatus();
-            Toast.makeText(this, R.string.geo_feature_on, Toast.LENGTH_SHORT).show();
+            enableFeature();
+        }
+    }
+
+    private void enableFeature() {
+        GeoZoneStore.setFeatureEnabled(this, true);
+        GeoFenceManager.refresh(this);
+        updateStatus();
+        Toast.makeText(this, R.string.geo_feature_on, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_FINE) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                requestBackgroundIfNeeded();
+            } else {
+                Toast.makeText(this, R.string.geo_permission_denied, Toast.LENGTH_LONG).show();
+                featureSwitch.setChecked(false);
+            }
+        } else if (requestCode == REQ_BACKGROUND) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                enableFeature();
+            } else {
+                Toast.makeText(this, R.string.geo_background_hint, Toast.LENGTH_LONG).show();
+                featureSwitch.setChecked(false);
+            }
         }
     }
 
@@ -250,7 +244,6 @@ public final class GeoZonesActivity extends ComponentActivity {
         form.addView(label(R.string.geo_radius));
         form.addView(radiusInput);
 
-        // Map
         WebView map = new WebView(this);
         map.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260)));
         WebSettings ws = map.getSettings();
@@ -280,7 +273,6 @@ public final class GeoZonesActivity extends ComponentActivity {
         map.loadUrl("file:///android_asset/geo_map.html");
         form.addView(map);
 
-        // Keep radius input in sync with map
         radiusInput.setOnFocusChangeListener((v, hasFocus) -> {
             if (!hasFocus) {
                 try {
@@ -316,7 +308,6 @@ public final class GeoZonesActivity extends ComponentActivity {
                         Toast.makeText(this, R.string.geo_range_error, Toast.LENGTH_LONG).show();
                         return;
                     }
-                    // Prefer live map values
                     float finalRadius = pendingRadius > 0 ? pendingRadius : radius;
                     GeoZone zone = new GeoZone(
                             existing != null ? existing.getId() : GeoZoneStore.newId(),
