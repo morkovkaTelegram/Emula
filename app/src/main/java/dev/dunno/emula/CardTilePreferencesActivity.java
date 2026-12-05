@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -102,31 +103,46 @@ public final class CardTilePreferencesActivity extends Activity {
     private LinearLayout row(String title, String subtitle, boolean selected, Runnable onClick) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(dp(16), dp(14), dp(16), dp(14));
-        row.setBackgroundColor(selected ? 0xFF2A3140 : Color.TRANSPARENT);
+        row.setPadding(dp(20), dp(18), dp(20), dp(18));
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(selected ? themeColor(android.R.attr.colorAccent, 0xFF6750A4)
+                : themeColor(android.R.attr.colorBackground, 0xFF292929));
+        surface.setCornerRadius(dp(20));
+        row.setBackground(surface);
         row.setClickable(true);
         row.setFocusable(true);
         row.setOnClickListener(v -> onClick.run());
 
         TextView t = new TextView(this);
         t.setText(title);
-        t.setTextSize(16);
-        t.setTextColor(Color.WHITE);
+        t.setTextSize(18);
+        t.setTextColor(selected ? readableOnAccent() : Color.WHITE);
         if (selected) t.setTypeface(Typeface.DEFAULT_BOLD);
         row.addView(t);
 
         TextView s = new TextView(this);
         s.setText(subtitle);
-        s.setTextSize(12);
-        s.setTextColor(0xFF9AA0A6);
+        s.setTextSize(14);
+        s.setTextColor(selected ? readableOnAccent() : 0xFFB8B8C0);
         s.setPadding(0, dp(2), 0, 0);
         row.addView(s);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(8);
         row.setLayoutParams(lp);
         row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         return row;
+    }
+
+    private int themeColor(int attribute, int fallback) {
+        android.util.TypedValue value = new android.util.TypedValue();
+        return getTheme().resolveAttribute(attribute, value, true) && value.type >= 28
+                && value.type <= 31 ? value.data : fallback;
+    }
+
+    private int readableOnAccent() {
+        return Color.BLACK;
     }
 
     private int dp(int v) {
