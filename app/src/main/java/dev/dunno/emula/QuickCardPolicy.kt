@@ -12,4 +12,19 @@ internal object QuickCardPolicy {
 
     @JvmStatic
     fun deactivate(card: SavedCard, activeId: String?): Boolean = card.id == activeId
+
+    /**
+     * Next card for a Quick Settings tap, like Private DNS QS:
+     * Off → first → … → last → Off.
+     *
+     * @return the next card to activate, or null to restore standard NFC.
+     */
+    @JvmStatic
+    fun cycleNext(cards: List<SavedCard>, activeId: String?): SavedCard? {
+        if (cards.isEmpty()) return null
+        if (activeId == null) return cards[0]
+        val idx = cards.indexOfFirst { it.id == activeId }
+        if (idx < 0) return cards[0]
+        return if (idx + 1 < cards.size) cards[idx + 1] else null
+    }
 }
