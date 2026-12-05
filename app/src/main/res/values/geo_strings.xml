@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="geo_hold_while_inside">Hold card while inside the zone</string>
+    <string name="geo_notify_remaining">Show remaining time notification</string>
+    <string name="geo_mode_hold">while inside</string>
+    <string name="geo_mode_timer">%1$d min</string>
+    <string name="geo_zone_detail_v2">Card “%1$s” · %2$s · %3$d m</string>
+    <string name="geo_export_json">Export JSON</string>
+    <string name="geo_import_json">Import JSON</string>
+    <string name="geo_export_copied">Zones JSON copied to clipboard</string>
+    <string name="geo_import_hint">Paste zones JSON here</string>
+    <string name="geo_import_merge">Merge</string>
+    <string name="geo_import_replace">Replace all</string>
+    <string name="geo_import_done">Imported %1$d zone(s)</string>
+    <string name="geo_import_empty">No zones found in JSON</string>
+    <string name="geo_import_failed">Could not parse zones JSON</string>
+    <string name="geo_timer_channel">Geozone timer</string>
+    <string name="geo_notif_remaining">“%1$s” active · %2$d min left</string>
+    <string name="geo_notif_hold">“%1$s” active in zone %2$s</string>
+</resources>
