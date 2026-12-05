@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Geofencing -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Granted manually through ADB; this is not a runtime permission dialog. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
@@ -18,6 +23,8 @@
         android:name="android.hardware.nfc"
         android:required="true"
         tools:ignore="UnnecessaryRequiredFeature" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <queries>
         <package android:name="com.android.nfc" />
         <intent>
@@ -78,6 +85,11 @@
         <activity android:name=".CardActionActivity" android:exported="true"
             android:excludeFromRecents="true" android:taskAffinity=""
             android:theme="@style/Theme.Emula.CardAction" />
+        <activity
+            android:name=".GeoZonesActivity"
+            android:exported="false"
+            android:label="@string/geo_title"
+            android:parentActivityName=".MainActivity" />
         <service android:name=".BackgroundNfcService" android:exported="false"
             android:foregroundServiceType="connectedDevice" android:stopWithTask="false" />
         <activity android:name=".CardTilePreferencesActivity"
@@ -110,6 +122,7 @@
                 <action android:name="android.nfc.action.ADAPTER_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".GeoFenceReceiver" android:exported="false" />
         <service
             android:name=".CardTileService"
             android:exported="true"
