@@ -29,4 +29,13 @@ class QuickCardPolicyTest {
         assertNull(QuickCardPolicy.tileCard(listOf(duplicate), first.id, first.id))
         assertNull(QuickCardPolicy.tileCard(emptyList(), first.id, duplicate.id))
     }
+
+    @Test fun cycleGoesOffToFirstToLastThenBackToOff() {
+        val cards = listOf(first, duplicate)
+        assertSame(first, QuickCardPolicy.cycleNext(cards, null))
+        assertSame(duplicate, QuickCardPolicy.cycleNext(cards, first.id))
+        assertNull(QuickCardPolicy.cycleNext(cards, duplicate.id))
+        assertNull(QuickCardPolicy.cycleNext(emptyList(), null))
+        assertSame(first, QuickCardPolicy.cycleNext(cards, "missing"))
+    }
 }
