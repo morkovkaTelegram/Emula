@@ -1,22 +1,17 @@
 package dev.dunno.emula;
 
 import android.Manifest;
-import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.ViewGroup;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -28,17 +23,17 @@ import java.util.List;
 
 /**
  * Manage circular geofences that automatically activate Emula cards.
+ * Zone geometry is edited on a full-screen map ({@link GeoZoneEditorActivity}).
  */
 public final class GeoZonesActivity extends Activity {
 
     private static final int REQ_FINE = 9101;
     private static final int REQ_BACKGROUND = 9102;
+    private static final int REQ_EDITOR = 9201;
 
     private LinearLayout listContainer;
     private Switch featureSwitch;
     private TextView statusText;
-    private double pendingLat = 55.75, pendingLng = 37.62;
-    private float pendingRadius = 150f;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -108,6 +103,15 @@ public final class GeoZonesActivity extends Activity {
         root.addView(io);
 
         refreshList();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_EDITOR && resultCode == RESULT_OK) {
+            refreshList();
+            updateStatus();
+        }
     }
 
     private void onFeatureToggled(boolean checked) {
@@ -226,6 +230,12 @@ public final class GeoZonesActivity extends Activity {
         }
     }
 
+    private void openEditor(GeoZone existing) {
+        startActivityForResult(
+                GeoZoneEditorActivity.intent(this, existing != null ? existing.getId() : null),
+                REQ_EDITOR);
+    }
+
     private void confirmDelete(GeoZone z) {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.geo_delete_title)
@@ -285,144 +295,6 @@ public final class GeoZonesActivity extends Activity {
             AppLog.warning("Geo import failed", e);
             Toast.makeText(this, R.string.geo_import_failed, Toast.LENGTH_LONG).show();
         }
-    }
-
-    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-    private void openEditor(GeoZone existing) {
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(16), dp(12), dp(16), dp(8));
-
-        EditText nameInput = field(getString(R.string.geo_zone_name), existing != null ? existing.getName() : "");
-        EditText cardInput = field(getString(R.string.geo_card_name), existing != null ? existing.getCardName() : "");
-        EditText durationInput = field(getString(R.string.geo_duration), existing != null ? String.valueOf(existing.getDurationMin()) : "10");
-        durationInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-        EditText radiusInput = field(getString(R.string.geo_radius), existing != null ? String.valueOf((int) existing.getRadiusM()) : "150");
-        radiusInput.setInputType(InputType.TYPE_CLASS_NUMBER);
-
-        CheckBox holdBox = new CheckBox(this);
-        holdBox.setText(R.string.geo_hold_while_inside);
-        holdBox.setChecked(existing != null && existing.getHoldWhileInside());
-
-        CheckBox notifyBox = new CheckBox(this);
-        notifyBox.setText(R.string.geo_notify_remaining);
-        notifyBox.setChecked(existing == null || existing.getNotifyRemaining());
-
-        holdBox.setOnCheckedChangeListener((b, checked) -> durationInput.setEnabled(!checked));
-        durationInput.setEnabled(!holdBox.isChecked());
-
-        form.addView(label(R.string.geo_zone_name));
-        form.addView(nameInput);
-        form.addView(label(R.string.geo_card_name));
-        form.addView(cardInput);
-        form.addView(holdBox);
-        form.addView(label(R.string.geo_duration));
-        form.addView(durationInput);
-        form.addView(notifyBox);
-        form.addView(label(R.string.geo_radius));
-        form.addView(radiusInput);
-
-        WebView map = new WebView(this);
-        map.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260)));
-        WebSettings ws = map.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
-        map.addJavascriptInterface(new Object() {
-            @JavascriptInterface
-            public void onMapUpdate(double lat, double lng, double radius) {
-                pendingLat = lat;
-                pendingLng = lng;
-                pendingRadius = (float) radius;
-                runOnUiThread(() -> radiusInput.setText(String.valueOf((int) radius)));
-            }
-        }, "Android");
-        map.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                double lat = existing != null ? existing.getLat() : 55.75;
-                double lng = existing != null ? existing.getLng() : 37.62;
-                float r = existing != null ? existing.getRadiusM() : 150f;
-                pendingLat = lat;
-                pendingLng = lng;
-                pendingRadius = r;
-                view.evaluateJavascript("initMap(" + lat + "," + lng + "," + r + ");", null);
-            }
-        });
-        map.loadUrl("file:///android_asset/geo_map.html");
-        form.addView(map);
-
-        radiusInput.setOnFocusChangeListener((v, hasFocus) -> {
-            if (!hasFocus) {
-                try {
-                    int r = Integer.parseInt(radiusInput.getText().toString().trim());
-                    map.evaluateJavascript("setRadius(" + r + ");", null);
-                } catch (NumberFormatException ignored) {}
-            }
-        });
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(form);
-
-        new AlertDialog.Builder(this)
-                .setTitle(existing == null ? R.string.geo_add_zone : R.string.geo_edit_zone)
-                .setView(scroll)
-                .setPositiveButton(R.string.action_save, (d, w) -> {
-                    String name = nameInput.getText().toString().trim();
-                    String card = cardInput.getText().toString().trim();
-                    int duration;
-                    int radius;
-                    try {
-                        duration = Integer.parseInt(durationInput.getText().toString().trim());
-                        radius = Integer.parseInt(radiusInput.getText().toString().trim());
-                    } catch (NumberFormatException e) {
-                        Toast.makeText(this, R.string.geo_invalid_numbers, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (name.isEmpty() || card.isEmpty()) {
-                        Toast.makeText(this, R.string.geo_name_required, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (duration < 1 || duration > 180 || radius < 30 || radius > 5000) {
-                        Toast.makeText(this, R.string.geo_range_error, Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    float finalRadius = pendingRadius > 0 ? pendingRadius : radius;
-                    GeoZone zone = new GeoZone(
-                            existing != null ? existing.getId() : GeoZoneStore.newId(),
-                            name,
-                            card,
-                            pendingLat,
-                            pendingLng,
-                            finalRadius,
-                            duration,
-                            existing == null || existing.getEnabled(),
-                            holdBox.isChecked(),
-                            notifyBox.isChecked()
-                    );
-                    GeoZoneStore.upsert(this, zone);
-                    GeoFenceManager.refresh(this);
-                    refreshList();
-                    updateStatus();
-                    Toast.makeText(this, R.string.geo_saved, Toast.LENGTH_SHORT).show();
-                })
-                .setNegativeButton(R.string.action_cancel, null)
-                .show();
-    }
-
-    private TextView label(int resId) {
-        TextView t = new TextView(this);
-        t.setText(resId);
-        t.setTextSize(13);
-        t.setPadding(0, dp(8), 0, dp(2));
-        return t;
-    }
-
-    private EditText field(String hint, String value) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setText(value);
-        e.setSingleLine(true);
-        return e;
     }
 
     private int dp(int v) {
