@@ -91,6 +91,12 @@
             android:exported="false"
             android:label="@string/geo_title"
             android:parentActivityName=".MainActivity" />
+        <activity
+            android:name=".GeoZoneEditorActivity"
+            android:exported="false"
+            android:label="@string/geo_edit_zone"
+            android:parentActivityName=".GeoZonesActivity"
+            android:windowSoftInputMode="adjustResize" />
         <service android:name=".BackgroundNfcService" android:exported="false"
             android:foregroundServiceType="connectedDevice" android:stopWithTask="false" />
         <activity android:name=".CardTilePreferencesActivity"
