@@ -6,62 +6,123 @@
   <title>Geo Zone</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; font-family: system-ui, -apple-system, sans-serif; background: #0f1115; color: #e8eaed; }
-    #map { height: 100%; width: 100%; background: #1a1d23; }
-    .leaflet-control-attribution { font-size: 10px !important; background: rgba(0,0,0,.5) !important; color: #aaa !important; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; width: 100%; overflow: hidden; font-family: system-ui, -apple-system, sans-serif; background: #0f1115; color: #e8eaed; touch-action: none; }
+    #map { position: absolute; inset: 0; background: #1a1d23; touch-action: none; }
+    .leaflet-container { background: #1a1d23; touch-action: none; }
+    .leaflet-control-attribution { font-size: 10px !important; background: rgba(0,0,0,.55) !important; color: #aaa !important; }
     .leaflet-control-attribution a { color: #8ab4f8 !important; }
+
+    #hud {
+      position: absolute; left: 12px; right: 12px; bottom: 16px; z-index: 1000;
+      display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+    }
+    #hud > * { pointer-events: auto; }
+
+    .panel {
+      background: rgba(20, 22, 28, 0.92);
+      border: 1px solid #2a2f38;
+      border-radius: 14px;
+      padding: 12px 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .row { display: flex; align-items: center; gap: 10px; }
+    .label { font-size: 12px; color: #9aa0a6; min-width: 56px; }
+    .value { font-size: 15px; font-weight: 600; color: #e8eaed; min-width: 64px; text-align: right; }
+
+    input[type=range] {
+      flex: 1;
+      height: 28px;
+      accent-color: #4285f4;
+    }
+
+    .btn-row { display: flex; gap: 8px; }
+    .btn {
+      flex: 1;
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 10px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #2a3140;
+      color: #e8eaed;
+    }
+    .btn:active { background: #3a4558; }
+    .btn.primary { background: #4285f4; color: #fff; }
+    .btn.ghost { background: transparent; border: 1px solid #3a4558; }
+
+    .hint {
+      font-size: 12px;
+      color: #9aa0a6;
+      text-align: center;
+      line-height: 1.35;
+    }
+
+    .marker-pin {
+      width: 22px; height: 22px;
+      margin-left: -11px; margin-top: -11px;
+      border-radius: 50%;
+      background: #4285f4;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,.45);
+    }
   </style>
 </head>
 <body>
   <div id="map"></div>
+  <div id="hud">
+    <div class="panel">
+      <div class="row">
+        <span class="label">Radius</span>
+        <input id="radius" type="range" min="30" max="2000" step="10" value="150">
+        <span class="value" id="radiusLabel">150 m</span>
+      </div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn" type="button" id="btnMinus">− 25 m</button>
+        <button class="btn" type="button" id="btnPlus">+ 25 m</button>
+        <button class="btn ghost" type="button" id="btnLocate">My location</button>
+      </div>
+    </div>
+    <div class="hint">Tap map to place center · drag the blue pin · pinch to zoom</div>
+  </div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     let map, marker, circle;
     let current = { lat: 55.75, lng: 37.62, radius: 150 };
+    let ready = false;
 
-    function init(lat, lng, radius) {
-      current = { lat: lat || 55.75, lng: lng || 37.62, radius: radius || 150 };
-      if (map) { map.remove(); }
-      map = L.map('map', { zoomControl: true, attributionControl: true })
-        .setView([current.lat, current.lng], 16);
+    const radiusInput = document.getElementById('radius');
+    const radiusLabel = document.getElementById('radiusLabel');
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
-
-      marker = L.marker([current.lat, current.lng], { draggable: true }).addTo(map);
-      circle = L.circle([current.lat, current.lng], {
-        radius: current.radius,
-        color: '#4285f4',
-        fillColor: '#4285f4',
-        fillOpacity: 0.18,
-        weight: 2
-      }).addTo(map);
-
-      marker.on('drag', function (e) {
-        const p = e.target.getLatLng();
-        current.lat = p.lat;
-        current.lng = p.lng;
-        circle.setLatLng(p);
-        notify();
+    function pinIcon() {
+      return L.divIcon({
+        className: '',
+        html: '<div class="marker-pin"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
       });
+    }
 
-      map.on('click', function (e) {
-        current.lat = e.latlng.lat;
-        current.lng = e.latlng.lng;
-        marker.setLatLng(e.latlng);
-        circle.setLatLng(e.latlng);
-        notify();
-      });
+    function clampRadius(r) {
+      return Math.max(30, Math.min(5000, Math.round(Number(r) || 150)));
+    }
 
+    function updateRadiusUi(r) {
+      current.radius = clampRadius(r);
+      radiusInput.value = Math.min(2000, current.radius);
+      radiusLabel.textContent = current.radius + ' m';
+      if (circle) circle.setRadius(current.radius);
       notify();
     }
 
-    function setRadius(r) {
-      current.radius = Math.max(30, Math.min(5000, r));
-      if (circle) circle.setRadius(current.radius);
+    function setCenter(lat, lng, pan) {
+      current.lat = lat;
+      current.lng = lng;
+      if (marker) marker.setLatLng([lat, lng]);
+      if (circle) circle.setLatLng([lat, lng]);
+      if (pan && map) map.panTo([lat, lng]);
       notify();
     }
 
@@ -71,9 +132,115 @@
       }
     }
 
+    function init(lat, lng, radius) {
+      current = {
+        lat: (lat != null ? lat : 55.75),
+        lng: (lng != null ? lng : 37.62),
+        radius: clampRadius(radius != null ? radius : 150)
+      };
+
+      if (map) {
+        map.remove();
+        map = null;
+      }
+
+      map = L.map('map', {
+        zoomControl: true,
+        attributionControl: true,
+        dragging: true,
+        touchZoom: true,
+        doubleClickZoom: true,
+        scrollWheelZoom: true,
+        boxZoom: false,
+        keyboard: false,
+        tap: true,
+        tapTolerance: 20
+      }).setView([current.lat, current.lng], 16);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      circle = L.circle([current.lat, current.lng], {
+        radius: current.radius,
+        color: '#4285f4',
+        fillColor: '#4285f4',
+        fillOpacity: 0.18,
+        weight: 2,
+        interactive: false
+      }).addTo(map);
+
+      marker = L.marker([current.lat, current.lng], {
+        draggable: true,
+        autoPan: true,
+        icon: pinIcon()
+      }).addTo(map);
+
+      marker.on('drag', function (e) {
+        const p = e.target.getLatLng();
+        setCenter(p.lat, p.lng, false);
+      });
+      marker.on('dragend', function (e) {
+        const p = e.target.getLatLng();
+        setCenter(p.lat, p.lng, false);
+      });
+
+      map.on('click', function (e) {
+        setCenter(e.latlng.lat, e.latlng.lng, false);
+      });
+
+      // Fix size after layout (critical in Android WebView)
+      setTimeout(function () {
+        map.invalidateSize(true);
+        map.setView([current.lat, current.lng], map.getZoom());
+      }, 80);
+      setTimeout(function () { map.invalidateSize(true); }, 300);
+
+      updateRadiusUi(current.radius);
+      ready = true;
+      notify();
+    }
+
+    radiusInput.addEventListener('input', function () {
+      updateRadiusUi(radiusInput.value);
+    });
+    document.getElementById('btnMinus').addEventListener('click', function () {
+      updateRadiusUi(current.radius - 25);
+    });
+    document.getElementById('btnPlus').addEventListener('click', function () {
+      updateRadiusUi(current.radius + 25);
+    });
+    document.getElementById('btnLocate').addEventListener('click', function () {
+      if (!navigator.geolocation) {
+        if (window.Android && window.Android.onMapMessage) {
+          window.Android.onMapMessage('Geolocation unavailable');
+        }
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        setCenter(pos.coords.latitude, pos.coords.longitude, true);
+        if (map) map.setZoom(Math.max(map.getZoom(), 16));
+      }, function () {
+        if (window.Android && window.Android.onMapMessage) {
+          window.Android.onMapMessage('Could not get current location');
+        }
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+
     // Called from Android
     window.initMap = init;
-    window.setRadius = setRadius;
+    window.setRadius = function (r) { updateRadiusUi(r); };
+    window.getState = function () {
+      return JSON.stringify(current);
+    };
+
+    // Auto-init with defaults if Android is slow
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(function () {
+        if (!ready) init(55.75, 37.62, 150);
+      }, 200);
+    });
   </script>
 </body>
 </html>
