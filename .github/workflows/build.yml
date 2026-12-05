@@ -25,12 +25,14 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          log-accepted-android-sdk-licenses: true
+          # Empty list prevents the action from installing the removed 'tools' package
+          packages: platform-tools
 
-      - name: Install required SDK packages
+      - name: Install platform & build-tools
         run: |
-          sdkmanager --install "platforms;android-36" "build-tools;35.0.0" "platform-tools" || \
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" || \
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
