@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -44,10 +45,9 @@ public final class CardTilePreferencesActivity extends Activity {
         list.setPadding(dp(8), dp(8), dp(8), dp(8));
         scroll.addView(list);
 
-        // “Off” / standard NFC
         list.addView(row(
-                getString(R.string.standard_nfc_restored),
-                getString(R.string.quick_inactive),
+                getString(R.string.quick_tile_off),
+                getString(R.string.quick_tile_off_hint),
                 activeId == null,
                 () -> activate(null)));
 
@@ -80,7 +80,6 @@ public final class CardTilePreferencesActivity extends Activity {
             return;
         }
         if (reason != null) {
-            // Fall back to full app UI which can explain permission / NFC off.
             startActivity(QuickAccess.tileIntent(this, card == null));
             finish();
             return;
@@ -95,7 +94,7 @@ public final class CardTilePreferencesActivity extends Activity {
             CardTileService.refreshListening();
         } catch (RuntimeException e) {
             AppLog.warning("QS pick failed", e);
-            Toast.makeText(this, R.string.nfc_error, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, PhoneNfcRuntime.message(this, e), Toast.LENGTH_SHORT).show();
         }
         finish();
     }
@@ -113,7 +112,7 @@ public final class CardTilePreferencesActivity extends Activity {
         t.setText(title);
         t.setTextSize(16);
         t.setTextColor(Color.WHITE);
-        if (selected) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        if (selected) t.setTypeface(Typeface.DEFAULT_BOLD);
         row.addView(t);
 
         TextView s = new TextView(this);
