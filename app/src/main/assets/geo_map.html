@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Geo Zone</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: system-ui, -apple-system, sans-serif; background: #0f1115; color: #e8eaed; }
+    #map { height: 100%; width: 100%; background: #1a1d23; }
+    .leaflet-control-attribution { font-size: 10px !important; background: rgba(0,0,0,.5) !important; color: #aaa !important; }
+    .leaflet-control-attribution a { color: #8ab4f8 !important; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let map, marker, circle;
+    let current = { lat: 55.75, lng: 37.62, radius: 150 };
+
+    function init(lat, lng, radius) {
+      current = { lat: lat || 55.75, lng: lng || 37.62, radius: radius || 150 };
+      if (map) { map.remove(); }
+      map = L.map('map', { zoomControl: true, attributionControl: true })
+        .setView([current.lat, current.lng], 16);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      marker = L.marker([current.lat, current.lng], { draggable: true }).addTo(map);
+      circle = L.circle([current.lat, current.lng], {
+        radius: current.radius,
+        color: '#4285f4',
+        fillColor: '#4285f4',
+        fillOpacity: 0.18,
+        weight: 2
+      }).addTo(map);
+
+      marker.on('drag', function (e) {
+        const p = e.target.getLatLng();
+        current.lat = p.lat;
+        current.lng = p.lng;
+        circle.setLatLng(p);
+        notify();
+      });
+
+      map.on('click', function (e) {
+        current.lat = e.latlng.lat;
+        current.lng = e.latlng.lng;
+        marker.setLatLng(e.latlng);
+        circle.setLatLng(e.latlng);
+        notify();
+      });
+
+      notify();
+    }
+
+    function setRadius(r) {
+      current.radius = Math.max(30, Math.min(5000, r));
+      if (circle) circle.setRadius(current.radius);
+      notify();
+    }
+
+    function notify() {
+      if (window.Android && window.Android.onMapUpdate) {
+        window.Android.onMapUpdate(current.lat, current.lng, current.radius);
+      }
+    }
+
+    // Called from Android
+    window.initMap = init;
+    window.setRadius = setRadius;
+  </script>
+</body>
+</html>
